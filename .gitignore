@@ -9,3 +9,4 @@ data/processed/
 models/
 results/
 .ipynb_checkpoints/
+documents/
