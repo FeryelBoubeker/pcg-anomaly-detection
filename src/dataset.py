@@ -15,6 +15,7 @@ copy of 301 training recordings and is NOT independent data.
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import soundfile as sf
 
@@ -105,3 +106,22 @@ def load_metadata(raw_dir: Path = RAW_DATA_DIR) -> pd.DataFrame:
         )
 
     return metadata
+
+
+def load_recording(wav_path: str | Path, raw_dir: Path = RAW_DATA_DIR) -> np.ndarray:
+    """Load one recording as a 1-D float32 array with values in [-1, 1).
+
+    Args:
+        wav_path: path relative to ``raw_dir``, as stored in the ``wav_path``
+            column of ``load_metadata()`` (e.g. ``"training-a/a0001.wav"``).
+        raw_dir: root of the raw dataset.
+
+    Raises:
+        ValueError: if the file is not mono or not sampled at ``EXPECTED_SAMPLE_RATE_HZ``.
+    """
+    audio, sample_rate = sf.read(Path(raw_dir) / wav_path, dtype="float32")
+    if sample_rate != EXPECTED_SAMPLE_RATE_HZ:
+        raise ValueError(f"{wav_path}: sampled at {sample_rate} Hz, expected {EXPECTED_SAMPLE_RATE_HZ}")
+    if audio.ndim != 1:
+        raise ValueError(f"{wav_path}: expected a mono recording, got shape {audio.shape}")
+    return audio
