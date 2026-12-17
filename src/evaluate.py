@@ -20,7 +20,7 @@ score is >= the threshold.
 """
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -348,20 +348,38 @@ def bootstrap_confidence_interval(
         low, high = bootstrap_confidence_interval(y_test, scores_test, macc_at_threshold)
     """
     y_true, y_score = _as_labels_and_scores(y_true, y_score)
-    if not 0 < confidence < 1:
-        raise ValueError(f"confidence must be between 0 and 1, got {confidence}")
+    statistics = np.array(
+        [
+            metric(y_true[resampled], y_score[resampled])
+            for resampled in stratified_bootstrap_indices(y_true, n_resamples, seed)
+        ]
+    )
+    return percentile_interval(statistics, confidence)
 
+
+def stratified_bootstrap_indices(
+    y_true: Sequence[int] | np.ndarray, n_resamples: int = 1000, seed: int = 0
+) -> Iterator[np.ndarray]:
+    """Yield ``n_resamples`` arrays of row indices drawn with replacement *within each class*.
+
+    Re-using the same indices for several models gives a *paired* bootstrap
+    (all models are evaluated on the same resampled recordings), which is the
+    right way to compare two models on one test set.
+    """
+    y_true = _as_binary_labels("y_true", y_true)
     rng = np.random.default_rng(seed)
     class_indices = [np.flatnonzero(y_true == label) for label in (LABEL_ABNORMAL, LABEL_NORMAL)]
     class_indices = [indices for indices in class_indices if len(indices) > 0]
-
-    statistics = np.empty(n_resamples)
-    for i in range(n_resamples):
-        resampled = np.concatenate(
+    for _ in range(n_resamples):
+        yield np.concatenate(
             [rng.choice(indices, size=len(indices), replace=True) for indices in class_indices]
         )
-        statistics[i] = metric(y_true[resampled], y_score[resampled])
 
+
+def percentile_interval(statistics: np.ndarray, confidence: float = 0.95) -> tuple[float, float]:
+    """Percentile interval of bootstrap statistics (``nan`` resamples are ignored)."""
+    if not 0 < confidence < 1:
+        raise ValueError(f"confidence must be between 0 and 1, got {confidence}")
     tail = (1 - confidence) / 2 * 100
-    low, high = np.nanpercentile(statistics, [tail, 100 - tail])
+    low, high = np.nanpercentile(np.asarray(statistics, dtype=float), [tail, 100 - tail])
     return float(low), float(high)
