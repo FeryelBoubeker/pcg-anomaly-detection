@@ -28,7 +28,7 @@ the mean test sensitivity and specificity. Params and MACs (per 3\,s window) are
 mean MAcc of the leave-one-database-out protocol, where it was run.}
 \label{tab:main}
 \small
-\input{tables/main_results.tex}
+\resizebox{\textwidth}{!}{\input{tables/main_results.tex}}
 \end{table*}
 
 \subsection{Where does the in-distribution score come from?}
@@ -134,7 +134,7 @@ CI \num{ch50-vs-half.ci}): with this budget, training the small network directly
 \textbf{Low-rank factorisation.} The pointwise layers are small and close to square (e.g.\ $48\to64$ channels, break-even
 rank 27.4), so a factorisation saves parameters only at low rank. At $r=50\,\%$ it removes about 10\,\% of the parameters
 (\num{dscnn_lowrank_50.nonzero} weights) without loss ($\Delta$~=~\num{dscnn_lowrank_50.delta}, CI
-\num{dscnn_lowrank_50.deltaci}) but is slightly slower on the CPU (\num{dscnn_lowrank_50.latency} vs \num{dscnn.latency}\,ms) because each layer becomes two;
+\num{dscnn_lowrank_50.deltaci}) but brings no speed-up on the CPU (\num{dscnn_lowrank_50.latency} vs \num{dscnn.latency}\,ms), since each layer becomes two;
 at $r=25\,\%$ it removes 43\,\% of them for $\Delta$~=~\num{dscnn_lowrank_25.delta} (CI \num{dscnn_lowrank_25.deltaci}).
 
 \textbf{Knowledge distillation.} The half-width student trained with the $2\times$ teacher reaches
@@ -155,13 +155,13 @@ Quantisation does not change its cross-database behaviour (LODO MAcc \num{FINAL.
 \begin{table*}[t]
 \centering
 \caption{Compression of the DS-CNN (SH-CV protocol, five fold models, same locked test set). $\Delta$MAcc is the paired
-difference with its 95\,\% bootstrap CI; the second $\Delta$ is relative to the control fine-tuned for the same number of
-epochs without compression (techniques that were fine-tuned only). Costs are measured on the fold-0 model: non-zero
+difference with its 95\,\% bootstrap CI; the second $\Delta$ is relative to the fine-tuning-only control (15 epochs without
+compression), for the techniques that were fine-tuned. Costs are measured on the fold-0 model: non-zero
 weights, bits per weight, weight storage, MACs and peak activation memory per 3\,s window, and median single-thread CPU
 latency (desktop CPU, relative measure only).}
 \label{tab:compression}
 \scriptsize
-\input{tables/compression.tex}
+\resizebox{\textwidth}{!}{\input{tables/compression.tex}}
 \end{table*}
 
 \begin{figure}[t]

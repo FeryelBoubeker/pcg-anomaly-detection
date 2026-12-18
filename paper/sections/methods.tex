@@ -105,7 +105,10 @@ learning rate $10^{-3}$). Because fine-tuning alone can change the score, a \emp
 same fine-tuning without any compression.
 
 \textbf{Quantisation.} Weights (and activations) are stored on fewer bits with the affine map
-$q=\mathrm{clamp}(\mathrm{round}(x/s)+z)$, $x\approx s(q-z)$. We evaluate (i)~FP16 weights; (ii)~real INT8
+\begin{equation}
+q=\mathrm{clamp}\big(\mathrm{round}(x/s)+z\big), \qquad x\approx s\,(q-z),
+\end{equation}
+where $s$ is the scale and $z$ the zero point. We evaluate (i)~FP16 weights; (ii)~real INT8
 static post-training quantisation (PTQ) in PyTorch with the \texttt{qnnpack} engine: Conv--BN--ReLU fusion,
 per-channel symmetric weights, per-tensor activations calibrated on 2\,048 windows of \emph{training}
 recordings~\cite{jacob2018}; (iii)~INT8 quantisation-aware training (QAT, 6 epochs of fine-tuning with fake
@@ -117,9 +120,11 @@ pruning removes whole channels ranked by the $\ell_1$ norm of their filter scale
 $|\gamma|/\sqrt{\sigma^2+\epsilon}$~\cite{li2017,liu2017slimming}, keeping 75 or 50\,\% of the channels of every
 layer; the result is a genuinely smaller dense network.
 
-\textbf{Knowledge distillation.} A half-width student is trained with the loss
-$(1-\alpha)\,\mathrm{BCE}(z_s,y) + \alpha T^2\,\mathrm{BCE}(z_s/T, \sigma(z_t/T))$~\cite{hinton2015},
-$\alpha=0.5$, $T=2$, where $z_t$ is the logit of the $2\times$-wide teacher of the same fold, and compared with the
+\textbf{Knowledge distillation.} A half-width student is trained with the loss~\cite{hinton2015}
+\begin{equation}
+\mathcal{L} = (1-\alpha)\,\mathrm{BCE}(z_s,y) + \alpha T^2\,\mathrm{BCE}\big(z_s/T,\ \sigma(z_t/T)\big),
+\end{equation}
+with $\alpha=0.5$, $T=2$, where $z_t$ is the logit of the $2\times$-wide teacher of the same fold, and compared with the
 same student trained without a teacher.
 
 \textbf{Low-rank factorisation.} Each pointwise convolution, a $C_\text{out}\times C_\text{in}$ matrix $W$, is
