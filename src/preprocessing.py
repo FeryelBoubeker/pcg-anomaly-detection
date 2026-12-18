@@ -69,6 +69,14 @@ class WindowConfig:
     stft_hop_samples: int = 20  # 20 ms -> 50 frames / s
     freq_min_hz: float = 25.0
     freq_max_hz: float = 400.0
+    # "window": one mean/std per window. "frequency": one mean/std per frequency bin
+    # (over time), which removes a stationary spectral colouring such as the
+    # frequency response of the stethoscope (like cepstral mean normalisation).
+    normalization: str = "window"
+
+    def __post_init__(self) -> None:
+        if self.normalization not in ("window", "frequency"):
+            raise ValueError(f"Unknown normalization {self.normalization!r}")
 
     @property
     def window_samples(self) -> int:
@@ -152,7 +160,8 @@ class LogSpectrogram(nn.Module):
     """Waveform windows ``(batch, samples)`` -> ``(batch, 1, n_freq, n_frames)``.
 
     log-power STFT, frequency bins limited to [freq_min_hz, freq_max_hz], then
-    each window is standardised to zero mean / unit variance (stateless, so no
+    each window (or each frequency bin of the window, see
+    ``WindowConfig.normalization``) is standardised to zero mean / unit variance (stateless, so no
     statistic is learned from the training data, and robust to gain
     differences between stethoscopes). This module has no trainable weights: it
     is part of the preprocessing, not of the model, and is not quantised.
@@ -189,8 +198,9 @@ class LogSpectrogram(nn.Module):
         )
         power = spectrum.abs().pow(2).index_select(1, self.keep_bins)
         log_power = torch.log(power + 1e-6)
-        mean = log_power.mean(dim=(1, 2), keepdim=True)
-        std = log_power.std(dim=(1, 2), keepdim=True)
+        dims = (1, 2) if c.normalization == "window" else (2,)
+        mean = log_power.mean(dim=dims, keepdim=True)
+        std = log_power.std(dim=dims, keepdim=True)
         return ((log_power - mean) / (std + 1e-5)).unsqueeze(1)
 
 

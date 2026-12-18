@@ -127,3 +127,18 @@ def test_real_cache_matches_recomputation():
     for record in metadata.sample(5, random_state=0).itertuples():
         np.testing.assert_array_equal(signals[record.record_id], preprocess_signal(load_recording(record.wav_path)))
         assert len(signals[record.record_id]) == pytest.approx(record.duration_s * 1000, abs=1)
+
+
+def test_frequency_normalisation_removes_a_fixed_spectral_colouring():
+    """A stethoscope that amplifies some frequencies adds a constant to the log-spectrum of
+    each bin; per-frequency normalisation must cancel it exactly (up to the STFT)."""
+    config = WindowConfig(normalization="frequency")
+    frontend = LogSpectrogram(config)
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=config.window_samples).astype(np.float32)
+    coloured = bandpass_filter(np.tile(x, 3), 1000, 40, 120)[config.window_samples : 2 * config.window_samples]
+    out = frontend(torch.tensor(np.stack([x, coloured])))
+    per_bin_mean = out.mean(dim=3)
+    assert torch.allclose(per_bin_mean, torch.zeros_like(per_bin_mean), atol=1e-4)
+    with pytest.raises(ValueError):
+        WindowConfig(normalization="bad")
