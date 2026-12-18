@@ -20,6 +20,7 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from multiprocessing import get_context
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,6 +41,7 @@ from src.compression.quantization import (
     fp16_weights,
     post_training_quantize,
     prepare_qat,
+    QUANTIZED_ENGINE,
 )
 from src.dataset import load_metadata
 from src.models import (
@@ -78,6 +80,41 @@ TECHNIQUES: dict[str, dict] = {
 
 # Storage per weight (bits) used for the theoretical weight-memory column.
 BITS_PER_WEIGHT = {"fp16": 16, "int4_weights": 4}
+
+
+def is_quantized(model: nn.Module) -> bool:
+    """True if the model contains real integer (``torch.ao.nn.quantized``) modules."""
+    return any(type(m).__module__.startswith("torch.ao.nn.quantized") for m in model.modules())
+
+
+def model_path(experiment: str, protocol: str, fold: str, quantized: bool) -> Path:
+    # INT8 models are saved as TorchScript (.ts): pickling quantised modules with
+    # torch.save does not round-trip, and TorchScript is the deployable format anyway.
+    return MODELS_DIR / experiment / protocol / f"{fold}.{'ts' if quantized else 'pt'}"
+
+
+def save_model(model: nn.Module, experiment: str, protocol: str, fold: str) -> Path:
+    quantized = is_quantized(model)
+    path = model_path(experiment, protocol, fold, quantized)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if quantized:
+        torch.jit.save(torch.jit.script(model), path)
+    else:
+        torch.save(model, path)
+    stale = model_path(experiment, protocol, fold, not quantized)
+    stale.unlink(missing_ok=True)  # a file of the other format left by an older run
+    return path
+
+
+def load_model(experiment: str, protocol: str, fold: str) -> nn.Module:
+    """Load the model of any experiment: TorchScript (INT8), full module, or training checkpoint."""
+    torch.backends.quantized.engine = QUANTIZED_ENGINE
+    if model_path(experiment, protocol, fold, quantized=True).is_file():
+        return torch.jit.load(model_path(experiment, protocol, fold, quantized=True)).eval()
+    loaded = torch.load(model_path(experiment, protocol, fold, quantized=False), weights_only=False)
+    if isinstance(loaded, dict):  # training checkpoint (state dict + architecture) from src.train
+        return load_checkpoint(experiment, protocol, fold)
+    return loaded.eval()
 
 
 def calibration_inputs(train: RecordingSet, seed: int, window: WindowConfig = WindowConfig()) -> torch.Tensor:
@@ -153,9 +190,7 @@ def run_fold(base_experiment: str, technique: str, fold: Fold, seed: int, measur
     base = load_checkpoint(base_experiment, fold.protocol, fold.name)
     model, device = compress(base, technique, train, val, seed)
     experiment = f"{base_experiment}_{technique}"
-    path = MODELS_DIR / experiment / fold.protocol / f"{fold.name}.pt"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(model, path)
+    save_model(model, experiment, fold.protocol, fold.name)
     predictions = fold_predictions(model, fold, signals, labels, device)
     costs = None
     if measure:

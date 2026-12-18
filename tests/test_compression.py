@@ -59,6 +59,21 @@ def test_post_training_quantization_is_close_and_smaller(model, inputs):
     assert tensor_payload_bytes(quantized) < 0.4 * tensor_payload_bytes(model)  # ~4x smaller weights
 
 
+def test_quantized_model_save_load_round_trip(model, inputs, tmp_path, monkeypatch):
+    """INT8 models must reload with identical outputs (torch.save of quantised modules does not)."""
+    from src.compression import experiments
+
+    monkeypatch.setattr(experiments, "MODELS_DIR", tmp_path)
+    quantized = post_training_quantize(model, inputs)
+    path = experiments.save_model(quantized, "exp", "protocol", "fold")
+    assert path.suffix == ".ts" and experiments.is_quantized(quantized)
+    torch.testing.assert_close(experiments.load_model("exp", "protocol", "fold")(inputs), quantized(inputs), atol=0, rtol=0)
+
+    path = experiments.save_model(copy.deepcopy(model), "exp", "protocol", "fold")  # float model replaces it
+    assert path.suffix == ".pt" and not path.with_suffix(".ts").exists()
+    torch.testing.assert_close(experiments.load_model("exp", "protocol", "fold")(inputs), model(inputs))
+
+
 def test_global_magnitude_pruning_reaches_target_sparsity(model):
     pruned = make_pruning_permanent(global_magnitude_prune(model, 0.7))
     assert sparsity_of(pruned) == pytest.approx(0.7, abs=0.01)
