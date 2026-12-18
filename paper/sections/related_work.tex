@@ -1,0 +1,37 @@
+\section{Related work}
+\label{sec:related}
+
+\textbf{The 2016 challenge.} The PhysioNet/CinC Challenge 2016~\cite{clifford2016} assembled the largest open
+heart-sound database~\cite{liu2016} and scored entries with MAcc on a hidden test set. The winning entry
+(MAcc~0.860, Se~0.942, Sp~0.778) combined an AdaBoost classifier on 124 time--frequency features with a CNN
+applied to cardiac cycles decomposed into four frequency bands~\cite{potes2016}; the next entries, within 2\,\% of the winner, used an
+ensemble of neural networks on unsegmented recordings~\cite{zabihi2016}, regularised neural networks, and random
+forest with LogitBoost~\cite{homsi2016}. The winner, like many other entries, relied on segmentation of the cardiac cycle into
+S1, systole, S2 and diastole with the hidden semi-Markov model of Springer et al.~\cite{springer2016}.
+
+\textbf{Classical approaches.} Hand-crafted descriptors of the time, frequency and cepstral domains (MFCC,
+wavelet entropy, band energies, timing of the cardiac states) fed to SVMs, random forests or ensembles remain
+competitive~\cite{homsi2016,singhmiller2016,goda2016,langley2016,vernekar2016}. Langley and Murray showed
+that even short \emph{unsegmented} recordings carry usable information~\cite{langley2016}, which supports our
+segmentation-free design.
+
+\textbf{Deep learning.} CNNs have been applied to MFCC heat maps of segmented beats~\cite{rubin2016}, to
+spectrograms~\cite{nilanon2016}, to wavelet-based deep CNN features of each cardiac cycle classified by an SVM~\cite{tschannen2016}, to raw signals
+and time--frequency maps of single beats in an ensemble~\cite{noman2019}, and with learnable front-end
+filter-banks~\cite{humayun2020}. These models are typically optimised for accuracy, not for memory or
+computation, and rarely report their cost.
+
+\textbf{Efficient models.} Depthwise-separable convolutions (MobileNet~\cite{howard2017}) factorise a convolution
+into a per-channel spatial filter and a $1\times1$ channel mixer. Zhang et al.~\cite{zhang2017hello} showed that a
+depthwise-separable CNN (DS-CNN) on log-mel features is the best accuracy/footprint trade-off for keyword
+spotting on Cortex-M microcontrollers, a task with the same structure as ours (short audio windows,
+few classes). Compression then reduces such models further: integer quantisation~\cite{jacob2018}, magnitude
+pruning~\cite{han2015}, filter and channel pruning~\cite{li2017,liu2017slimming}, knowledge
+distillation~\cite{hinton2015} and low-rank factorisation~\cite{denton2014}.
+
+\textbf{Generalisation across recording sites.} The organisers observed that their sample algorithm scored 0.47 to
+0.86 (mean $0.59\pm0.15$) in leave-one-database-out validation on the training data~\cite{clifford2016}, and
+Humayun et al.~\cite{humayun2020} explicitly target domain-invariant detection across databases. More broadly,
+models can achieve high in-distribution scores through \emph{shortcut learning}, relying on cues correlated with
+the label in the training data rather than on the pathology~\cite{geirhos2020}. Our evaluation is designed to
+expose this effect.

@@ -1,0 +1,18 @@
+\begin{abstract}
+\noindent Automatic analysis of heart sounds (phonocardiograms, PCG) could provide a low-cost screening device, provided
+that the classifier fits on a microcontroller. On the public PhysioNet/CinC Challenge 2016 data (\num{data.n}
+recordings from six databases) we design a small depthwise-separable CNN operating on 3\,s log-spectrogram windows, without
+heart-sound segmentation, and then evaluate quantisation, pruning, knowledge distillation and low-rank factorisation on the
+same fold models with a fine-tuning control. Models are compared on a locked test set with validation-only thresholds,
+bootstrap confidence intervals and paired tests. The CNN, with \num{dscnn.params} parameters and \num{dscnn.mmacs}\,M
+multiply-accumulates per window, reaches a modified accuracy (MAcc) of \num{dscnn.macc} (95\,\% CI \num{dscnn.ci}),
+reliably above a 15\,MB random forest on hand-crafted features (\num{baseline_rf.macc}) and equal to the same network with
+standard convolutions, which needs $7\times$ more parameters. INT8 post-training quantisation then reduces weights to
+\num{FINAL.weightskb}\,kB and peak activations to \num{FINAL.actkb}\,kB with no measurable loss (paired
+$\Delta$MAcc~=~\num{final-vs-dscnn.delta}, CI \num{final-vs-dscnn.ci}); every further compression step costs accuracy, and
+the apparent gain of quantisation-aware training disappears against the fine-tuning control. However, the in-distribution
+score is inflated by site and patient information: a rule that only uses the source database reaches MAcc
+\num{data.dbonly}, and when a whole database is held out all models, including ours, fall to chance level (mean MAcc
+\num{dscnn.lodo}). A small model is easy to obtain for this task; generalisation to new recording sites is the real
+obstacle to deployment.
+\end{abstract}

@@ -1,0 +1,34 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Cardiovascular diseases are the leading cause of death worldwide. Auscultation of the heart with a stethoscope
+is cheap and non-invasive, and the phonocardiogram (PCG) --- the recording of the heart sounds S1 and S2 and of
+possible murmurs --- can be analysed automatically. A small battery-powered device that flags abnormal heart
+sounds could act as a first screening filter where cardiologists are scarce. Such a device runs on a
+microcontroller with tens of kilobytes to a few megabytes of RAM and flash, so the classifier must be small,
+fast and frugal, not only accurate.
+
+The PhysioNet/CinC Challenge 2016~\cite{clifford2016} provides the reference dataset and metric (the modified
+accuracy, MAcc, the mean of sensitivity and specificity). Its best entries reached MAcc~$\approx 0.86$ on a
+hidden test set with ensembles of feature-based classifiers and CNNs~\cite{potes2016,zabihi2016}, usually
+after segmenting every cardiac cycle, and usually without reporting their memory or computational cost.
+
+This project addresses the two axes of the assignment: designing a model that is \emph{lightweight from the
+start}, and \emph{compressing} it for an embedded target while measuring the accuracy/resource trade-off. While
+doing so we found that the way the data are split matters as much as the model: the six source databases
+differ in stethoscope, population and class balance, and patients contribute several recordings. We therefore
+evaluate every model with two protocols that bracket the true generalisation performance.
+
+Our contributions are:
+\begin{enumerate}
+\item A stateless, segmentation-free pipeline and a depthwise-separable CNN of \num{dscnn.params} parameters
+(\num{dscnn.mmacs}\,M MACs per 3\,s window) that outperforms hand-crafted feature baselines whose random forest
+needs about 15\,MB (test MAcc \num{dscnn.macc} vs \num{baseline_rf.macc}, paired $\Delta$ = \num{dscnn-vs-rf.delta}, 95\,\% CI
+\num{dscnn-vs-rf.ci}).
+\item An evaluation with a locked test set, validation-only thresholds, bootstrap confidence intervals and
+paired comparisons, which shows that the in-distribution score is inflated by database (and probably patient)
+cues, and that all models drop sharply on unseen databases.
+\item A systematic comparison of quantisation, pruning, distillation and low-rank factorisation on the same
+fold models, with a fine-tuning control and measured costs, leading to an INT8 model of
+\num{FINAL.weightskb}\,kB of weights with no measurable loss of MAcc.
+\end{enumerate}

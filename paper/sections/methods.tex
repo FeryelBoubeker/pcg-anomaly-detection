@@ -1,0 +1,143 @@
+\section{Materials and Methods}
+\label{sec:methods}
+
+\subsection{Data}
+We use the public training set of the PhysioNet/CinC Challenge 2016~\cite{clifford2016,liu2016}:
+\num{data.n} recordings (\num{data.abnormal} abnormal, \num{data.pctabnormal}\%) from six independent databases (a--f) collected by
+different teams, with different stethoscopes and populations, resampled by the organisers to 2\,kHz.
+Durations range from 5.3 to 122\,s (median 20.8\,s; 20.2\,h in total), and \num{data.poor} recordings are flagged
+as poor quality. The class balance differs strongly between databases (8.5\,\% abnormal in e, 71\,\% in a),
+so the database alone is predictive of the label: a rule that predicts, for each database, its majority
+class in the development set already reaches MAcc~=~\num{data.dbonly} on our test set, without listening to the signal. The released \texttt{validation} folder is a copy
+of 301 training recordings and was discarded; the ECG signals of database a were not used. The dataset
+provides no patient identifiers, although patients contribute up to six recordings
+(Table~1 of~\cite{clifford2016}: e.g.\ 2\,054 recordings from 356 patients in database e; the public
+release used here contains 2\,141 recordings for e).
+The hidden challenge test set (1\,277 recordings, including two databases absent from training) was never
+released; our numbers are therefore \emph{not} directly comparable with the official challenge scores.
+
+\subsection{Evaluation protocols}
+\label{sec:protocols}
+All splits are made at the recording level, before windowing, so the windows of one recording never
+appear in two roles. Two complementary protocols are used.
+
+\textbf{Stratified hold-out with cross-validation (SH-CV).} A test set of \num{data.test} recordings
+(\num{data.testabnormal} abnormal) is drawn once, stratified by database~$\times$~label, and locked until the
+final evaluation. The remaining \num{data.dev} development recordings are split into five stratified folds; fold~$k$
+trains on four parts and validates on the fifth. The five fold models are all evaluated on the same test
+set and we report the mean and standard deviation over folds. Because a patient can have recordings on both
+sides of the split, this protocol is \emph{optimistic}.
+
+\textbf{Leave-one-database-out (LODO).} Each database in turn is the test set; the other five are split
+80/20 into training and validation. Patients never cross the train/test boundary, but the test database
+also has unseen recording conditions: this protocol is \emph{pessimistic}. The official challenge test
+(unseen patients, mostly from known databases) lies between the two.
+
+\textbf{Metric and decision threshold.} The primary metric is the modified accuracy
+$\mathrm{MAcc} = (\mathrm{Se} + \mathrm{Sp})/2$, where Se and Sp are the sensitivity and specificity for the
+abnormal class; we also report ROC-AUC. Every method outputs a continuous score per recording; its decision
+threshold is chosen on the \emph{validation} recordings of the same fold, as the midpoint between consecutive
+scores that maximises MAcc, and then frozen for the test set.
+
+\textbf{Uncertainty.} A 95\,\% confidence interval (CI) on the mean test MAcc is obtained with a stratified
+percentile bootstrap~\cite{efron1993} over the test recordings (2\,000 resamples, classes resampled separately). Two methods are
+compared with a \emph{paired} bootstrap: each resample is applied to both methods, which removes the
+variance due to the difficulty of the particular test recordings. A difference is considered reliable when
+the CI of $\Delta$MAcc excludes zero.
+
+\subsection{Preprocessing}
+The preprocessing is stateless (nothing is fitted), cheap, and justified by the exploratory analysis of the
+development set. (i)~A zero-phase 4th-order Butterworth band-pass filter, 25--400\,Hz: on the development
+set, more than 90\,\% of the energy of poor-quality recordings lies below 25\,Hz (movement and handling
+artefacts), while less than 0.1\,\% of the energy lies above 500\,Hz except in database f. (ii)~Resampling
+to 1\,kHz: after the 400\,Hz low-pass, at most 0.011\,\% of the energy remains above the new Nyquist frequency,
+so the resampling is lossless in practice and halves every later cost. The
+same band and rate were used by the winning entry of the challenge~\cite{potes2016}. (iii)~Per-recording z-score
+normalisation (amplitudes differ by about $10\times$ between databases). (iv)~Windows of 3\,s
+(3--5 cardiac cycles). (v)~A log-power STFT (64\,ms Hann window, 128-point FFT, 20\,ms hop) restricted to the
+48 bins between 25 and 400\,Hz, giving a $48\times144$ image per window, standardised per window. A linear
+frequency axis was preferred to a mel axis: the mel scale is approximately linear below 1\,kHz and a 32-band
+mel bank would place only 4 bands in the 25--150\,Hz range that holds most of the energy.
+
+\subsection{Hand-crafted baseline}
+Following the classical literature~\cite{homsi2016,zabihi2016,singhmiller2016}, each recording is described by
+49 features: zero-crossing rate, skewness, kurtosis, envelope statistics and envelope autocorrelation
+(rhythm regularity and heart period) in the time domain; relative energy in seven bands, spectral centroid,
+spread, entropy, flatness, roll-offs, dominant and median frequency from the Welch PSD; and the mean and
+standard deviation of 13 MFCCs. Three classifiers are fitted on the training fold (with feature scaling
+inside the pipeline): logistic regression, an RBF support vector machine and a random forest of 500 trees,
+all with class weights inversely proportional to class frequencies.
+
+\subsection{Lightweight CNN}
+\label{sec:model}
+The model is designed to be small from the start rather than compressed after the fact. It follows the
+MobileNet-v1 principle~\cite{howard2017}, popularised for keyword spotting on microcontrollers by
+\cite{zhang2017hello}: a $3\times3$ standard convolution (16 channels, stride~2) followed by four
+depthwise-separable blocks with $16\to24\to32\to48\to64$ channels (strides 1, 2, 2, 2), global average pooling,
+dropout and a linear output. Every convolution is followed by batch normalisation and ReLU, which are fused
+at inference. A $k\times k$ standard convolution from $C_\text{in}$ to $C_\text{out}$ channels costs
+$k^2 C_\text{in} C_\text{out}$ multiply-accumulates (MACs) per output position; the depthwise-separable
+factorisation costs $k^2 C_\text{in} + C_\text{in} C_\text{out}$, a reduction by
+$1/C_\text{out} + 1/k^2$ (about $8\times$ for $3\times3$ kernels). The network has \num{dscnn.params} parameters
+and needs \num{dscnn.mmacs}\,M MACs per 3\,s window. For the ablations we also train the same topology with standard
+convolutions (\num{cnn_standard.params} parameters, \num{cnn_standard.mmacs}\,M MACs), a $2\times$ wider DS-CNN (the distillation
+teacher) and a $0.5\times$ narrower one (the student).
+
+\textbf{Training.} At each epoch every training recording contributes four 3\,s crops at random positions,
+so that each recording weighs the same regardless of its length (database e would otherwise provide 68\,\% of
+the windows) and the model sees new crops every epoch. We minimise the binary cross-entropy with a positive-class
+weight equal to the normal/abnormal ratio, with AdamW (weight decay $10^{-3}$) and a one-cycle learning-rate
+schedule (peak $3\cdot10^{-3}$), batch size 64, for at most 60 epochs. After each epoch the recordings of the
+validation fold are scored, and the checkpoint with the highest validation ROC-AUC is kept (early stopping
+after 15 epochs without improvement). At inference a recording is cut into 3\,s windows with a 1.5\,s hop
+and its score is the mean of the window probabilities. Each fold uses a different fixed seed.
+
+\textbf{Spectral normalisation ablation.} A stethoscope acts approximately as a fixed linear filter, i.e.\ an
+additive constant per frequency in the log-spectrum. Standardising each frequency bin over the time axis of
+the window (analogous to cepstral mean normalisation in speech) removes such a constant. We test this variant
+because cross-database generalisation is the main weakness found in Section~\ref{sec:results}.
+
+\subsection{Compression}
+\label{sec:compression-methods}
+Each technique is applied to the five SH-CV fold models of the DS-CNN. When it requires fine-tuning, the
+fold's training recordings are used with early stopping on its validation recordings (15 epochs, peak
+learning rate $10^{-3}$). Because fine-tuning alone can change the score, a \emph{control} model receives the
+same fine-tuning without any compression.
+
+\textbf{Quantisation.} Weights (and activations) are stored on fewer bits with the affine map
+$q=\mathrm{clamp}(\mathrm{round}(x/s)+z)$, $x\approx s(q-z)$. We evaluate (i)~FP16 weights; (ii)~real INT8
+static post-training quantisation (PTQ) in PyTorch with the \texttt{qnnpack} engine: Conv--BN--ReLU fusion,
+per-channel symmetric weights, per-tensor activations calibrated on 2\,048 windows of \emph{training}
+recordings~\cite{jacob2018}; (iii)~INT8 quantisation-aware training (QAT, 6 epochs of fine-tuning with fake
+quantisation at learning rate $2\times10^{-4}$, i.e.\ less extra training than the control); and (iv)~simulated per-channel INT4 weights.
+
+\textbf{Pruning.} \emph{Unstructured} global magnitude pruning~\cite{han2015} zeroes 50, 70 or 90\,\% of
+the convolution and linear weights (masks kept during fine-tuning). \emph{Structured} channel
+pruning removes whole channels ranked by the $\ell_1$ norm of their filter scaled by the BatchNorm factor
+$|\gamma|/\sqrt{\sigma^2+\epsilon}$~\cite{li2017,liu2017slimming}, keeping 75 or 50\,\% of the channels of every
+layer; the result is a genuinely smaller dense network.
+
+\textbf{Knowledge distillation.} A half-width student is trained with the loss
+$(1-\alpha)\,\mathrm{BCE}(z_s,y) + \alpha T^2\,\mathrm{BCE}(z_s/T, \sigma(z_t/T))$~\cite{hinton2015},
+$\alpha=0.5$, $T=2$, where $z_t$ is the logit of the $2\times$-wide teacher of the same fold, and compared with the
+same student trained without a teacher.
+
+\textbf{Low-rank factorisation.} Each pointwise convolution, a $C_\text{out}\times C_\text{in}$ matrix $W$, is
+replaced by the two factors of its truncated SVD $W\approx (U_r\sqrt{S_r})(\sqrt{S_r}V_r^\top)$~\cite{denton2014}
+with $r$ equal to 50 or 25\,\% of $\min(C_\text{in},C_\text{out})$, followed by fine-tuning. It reduces cost only
+when $r<C_\text{in}C_\text{out}/(C_\text{in}+C_\text{out})$.
+
+\textbf{Combinations.} Channel pruning (keep 50\,\%) followed by INT8 PTQ, and the distilled student followed
+by INT8 PTQ.
+
+Sparsity through Mixture-of-Experts was not implemented: with fewer than $10^4$ parameters, the routing
+overhead and the data needed to train several experts outweigh any saving (Section~\ref{sec:discussion}).
+
+\subsection{Cost measurement}
+For every model we \emph{measure}, on the fold-0 instance: the number of (non-zero) parameters; the weight
+storage, i.e.\ parameters $\times$ bits per weight; the tensor payload of the saved model (weights, biases and
+quantisation parameters, without file-format overhead); the MACs of one window, counted with forward hooks;
+the peak activation memory, i.e.\ the largest input+output of any layer for sequential execution; and the
+median single-thread latency of one window on an Apple M2~Pro CPU. Latency on this desktop CPU is only a
+relative measure: it is \emph{not} a microcontroller measurement. All experiments use fixed seeds; the code,
+split files and the scripts producing every number of this paper are available in the project repository.

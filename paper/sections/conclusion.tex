@@ -1,0 +1,16 @@
+\section{Conclusion}
+\label{sec:conclusion}
+We built a heart-sound classifier that is lightweight by design and then measured what compression adds. A
+depthwise-separable CNN of \num{dscnn.params} parameters on log-spectrograms of 3\,s windows outperforms hand-crafted
+feature baselines and matches a $7\times$ larger standard CNN; INT8 post-training quantisation brings it to
+\num{FINAL.weightskb}\,kB of weights and \num{FINAL.actkb}\,kB of activations without measurable loss, which is within the
+memory budget of common microcontrollers. Further compression (INT4, pruning, distillation, low rank) only trades
+accuracy for savings the target does not need, and a fine-tuning control was essential to interpret the results.
+
+The more important result concerns evaluation. On a random split of the public data the model reaches MAcc
+\num{dscnn.macc}, but this score is inflated by database and patient information, and on an unseen database every
+model, ours included, performs at chance level. Future work should therefore (i)~evaluate on data with patient
+identifiers and on new sites, such as the hidden challenge test set or more recent heart-sound datasets; (ii)~train for
+site invariance, for instance with domain-adversarial objectives, site-balanced sampling or augmentation of the
+stethoscope response; and (iii)~deploy the INT8 model on a Cortex-M microcontroller to measure its real latency,
+memory and energy.

@@ -1,0 +1,172 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Baselines and lightweight CNNs}
+Table~\ref{tab:main} summarises all floating-point models. Among the hand-crafted baselines the random forest
+is the best (test MAcc \num{baseline_rf.macc}, 95\,\% CI \num{baseline_rf.ci}), ahead of the SVM
+(\num{baseline_svm.macc}) and the logistic regression (\num{baseline_logreg.macc}), but it needs about 15\,MB
+for its 500 trees. The DS-CNN reaches \num{dscnn.macc} (CI \num{dscnn.ci}; Se \num{dscnn.se}, Sp \num{dscnn.sp},
+ROC-AUC \num{dscnn.auc}) with \num{dscnn.params} parameters. The paired comparison with the random forest gives
+$\Delta$MAcc~=~\num{dscnn-vs-rf.delta} (CI \num{dscnn-vs-rf.ci}), and the DS-CNN is better on
+\num{dscnn-vs-rf.folds} folds: the improvement is reliable.
+
+Replacing the separable blocks by standard convolutions multiplies the parameters by about $7\times$ and the MACs
+by about $6\times$ but does not change the score ($\Delta$~=~\num{dscnn-vs-std.delta} for the DS-CNN, CI
+\num{dscnn-vs-std.ci}). Doubling the width gives \num{dscnn_x2.macc} ($\Delta$~=~\num{x2-vs-dscnn.delta}, CI
+\num{x2-vs-dscnn.ci}), while halving it gives $\Delta$~=~\num{half-vs-dscnn.delta} (CI \num{half-vs-dscnn.ci}): the
+accuracy saturates around the size of the DS-CNN, which justifies it as the reference for compression.
+All CNNs favour sensitivity over specificity, a consequence of the class-weighted loss and of a threshold that
+maximises MAcc. Per-frequency normalisation of the spectrogram reaches \num{dscnn_freqnorm.macc}
+($\Delta$~=~\num{freq-vs-dscnn.delta}, CI \num{freq-vs-dscnn.ci}) in this protocol; its effect across
+databases is reported in Section~\ref{sec:lodo}.
+
+\begin{table*}[t]
+\centering
+\caption{Floating-point models, SH-CV protocol: mean over the five fold models evaluated on the same locked
+test set (\num{data.test} recordings). The CI is the 95\,\% bootstrap interval of the mean test MAcc. Se and Sp are
+the mean test sensitivity and specificity. Params and MACs (per 3\,s window) are for the CNNs. The last column is the
+mean MAcc of the leave-one-database-out protocol, where it was run.}
+\label{tab:main}
+\small
+\input{tables/main_results.tex}
+\end{table*}
+
+\subsection{Where does the in-distribution score come from?}
+Table~\ref{tab:perdb} breaks down the test results by source database. The pooled score hides very different
+situations. Database e, which provides two thirds of the test recordings and has 5.8 recordings per patient, is
+classified almost perfectly by both models (DS-CNN MAcc \num{dscnn.dbe.macc}, AUC \num{dscnn.dbe.auc}). On
+databases a, b and f, which have different stethoscopes and a much higher share of abnormal recordings, MAcc
+falls to \num{dscnn.dba.macc}, \num{dscnn.dbb.macc} and \num{dscnn.dbf.macc}. The CNN is better than the random
+forest on most of them (for instance on b, \num{dscnn.dbb.macc} vs \num{baseline_rf.dbb.macc}), but nowhere near
+its pooled score. Databases c and d have 6 and 11 test recordings, so their scores are anecdotal.
+
+Within a database the class balance is roughly constant, so the per-database AUCs (\num{dscnn.dba.auc} on a,
+\num{dscnn.dbb.auc} on b) measure what the model has learned about the \emph{pathology} once the
+database is fixed. The pooled AUC of \num{dscnn.auc} also includes the easy part of the task: recognising the
+database, which is itself predictive of the label (a database-only rule reaches MAcc~=~\num{data.dbonly}).
+Finally, the near-perfect score on database e, where most patients have several recordings, is
+consistent with patient-level leakage between the development and test splits, which our data do not allow us
+to rule out.
+
+By signal quality, the DS-CNN obtains MAcc \num{dscnn.qualitygood.macc} on the 558 good-quality test
+recordings and \num{dscnn.qualitypoor.macc} on the 90 poor-quality ones. Poor-quality recordings were kept in
+training and testing, as in the challenge, and the model does not collapse on them.
+
+\begin{table}[t]
+\centering
+\caption{SH-CV test results by source database (mean over the five fold models). Rec./patient is from
+Table~1 of~\cite{clifford2016} (whole database).}
+\label{tab:perdb}
+\small
+\input{tables/per_database.tex}
+\end{table}
+
+\subsection{Generalisation to unseen databases}
+\label{sec:lodo}
+The LODO protocol (Table~\ref{tab:lodo}, Figure~\ref{fig:lodo}) tests exactly the weakness suggested above.
+On average, every model falls to around chance level: mean MAcc \num{baseline_logreg.lodo} for the logistic regression,
+\num{baseline_rf.lodo} for the random forest, \num{cnn_standard.lodo} for the standard CNN and
+\num{dscnn.lodo} for the DS-CNN, to be compared with $0.59\pm0.15$ reported by the challenge organisers for the
+same protocol with the sample algorithm of the challenge~\cite{clifford2016}. Some scores fall \emph{below} 0.5: trained
+without database e, the DS-CNN obtains MAcc \num{dscnn.lodoe.macc} (AUC \num{dscnn.lodoe.auc}) on it. A score below
+chance means that the decision rule learned on the other databases is \emph{inverted} on the new one: the
+features that separate normal from abnormal recordings in databases a--d and f point the other way in e. This
+is the signature of a \emph{shortcut}: in the training databases, ``abnormal'' is confounded with recording
+conditions (database a is 71\,\% abnormal), and the models partly learn the recording conditions. Held-out
+database a is the only one where the learned features transfer partially (DS-CNN MAcc \num{dscnn.lodoa.macc},
+AUC \num{dscnn.lodoa.auc}); with a single dataset we cannot tell which of its properties explains this.
+Per-frequency normalisation of the spectrogram, which removes any constant spectral colouring such as a
+stethoscope's frequency response, does not fix the problem: the mean LODO MAcc moves from \num{dscnn.lodo} to
+\num{dscnn_freqnorm.lodo}, but it improves on c, d and f and degrades on a, b and e, where the AUC falls to
+\num{dscnn_freqnorm.lodoe.auc}. In the SH-CV protocol it is reliably worse than the plain DS-CNN
+($\Delta$~=~\num{freq-vs-dscnn.delta}, CI \num{freq-vs-dscnn.ci}): the average spectral shape it removes probably also carries
+useful information (a murmur that recurs in every cycle raises the average energy of its frequency band).
+
+\begin{table}[t]
+\centering
+\caption{Leave-one-database-out test MAcc. Each row is a model trained on the five other databases.
+The threshold is selected on a validation split of the training databases.}
+\label{tab:lodo}
+\small
+\input{tables/lodo.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/lodo.pdf}
+\caption{Leave-one-database-out test MAcc per held-out database. The dashed line is chance level (0.5).}
+\label{fig:lodo}
+\end{figure}
+
+\subsection{Compression}
+\label{sec:compression-results}
+Table~\ref{tab:compression} reports every technique applied to the five DS-CNN fold models, with its paired
+difference from the FP32 reference and, for the techniques that were fine-tuned, from the fine-tuning-only control.
+Figure~\ref{fig:tradeoff} plots accuracy against weight storage.
+
+\textbf{Quantisation.} FP16 weights halve the storage without any change ($\Delta$~=~\num{dscnn_fp16.delta}).
+Real INT8 post-training quantisation divides both the weight storage (\num{dscnn_ptq_int8.weightskb}\,kB) and the
+peak activation memory (\num{dscnn_ptq_int8.actkb} instead of \num{dscnn.actkb}\,kB) by four, and its effect on MAcc is
+not measurable: $\Delta$~=~\num{dscnn_ptq_int8.delta}, CI \num{dscnn_ptq_int8.deltaci}. It is also faster on the
+CPU (\num{dscnn_ptq_int8.latency} vs \num{dscnn.latency}\,ms per window). Quantisation-aware training appears to
+\emph{improve} on the FP32 model ($\Delta$~=~\num{dscnn_qat_int8.delta}, CI \num{dscnn_qat_int8.deltaci}), but
+the fine-tuning control alone already gains \num{dscnn_finetune.delta} (CI \num{dscnn_finetune.deltaci}), and QAT is not
+reliably better than this control ($\Delta$~=~\num{qat-vs-ft.delta}, CI \num{qat-vs-ft.ci}), although the control was
+trained for more epochs: the apparent gain is of the size of the effect of extra training, not evidence that
+quantisation-aware training itself improves the model. Since PTQ
+is already lossless, QAT is not needed for INT8 here. Simulated INT4 weights without fine-tuning give a reliable
+$\Delta$~=~\num{dscnn_int4_weights.delta} (CI \num{dscnn_int4_weights.deltaci}) for \num{dscnn_int4_weights.weightskb}\,kB of weights.
+
+\textbf{Pruning.} Unstructured pruning keeps the score at 50\,\% sparsity ($\Delta$~=~\num{dscnn_prune_unstructured_50.delta},
+CI \num{dscnn_prune_unstructured_50.deltaci}), gives $\Delta$~=~\num{dscnn_prune_unstructured_70.delta} at 70\,\% and collapses at
+90\,\% (MAcc \num{dscnn_prune_unstructured_90.macc}). Its gains, however, are only nominal: the zeros are still stored and
+multiplied by dense kernels, so storage, MACs and latency do not change. A sparse format would have to store an index
+with every remaining weight: with INT8 weights and one-byte indices, a 50\,\% sparse layer takes as much memory as the
+dense one, and sparse kernels are rarely faster at this sparsity.
+Structured channel pruning produces a genuinely smaller dense network. Keeping 75\,\% of the channels reduces the MACs
+to \num{dscnn_prune_channels_75.mmacs}\,M; the loss is not significant against the FP32 model
+($\Delta$~=~\num{dscnn_prune_channels_75.delta}, CI \num{dscnn_prune_channels_75.deltaci}) but is against the control
+($\Delta$~=~\num{ch75-vs-ft.delta}, CI \num{ch75-vs-ft.ci}). Keeping 50\,\% gives a reliable $\Delta$~=~\num{dscnn_prune_channels_50.delta}
+(CI \num{dscnn_prune_channels_50.deltaci}). This pruned model has exactly the architecture of the half-width DS-CNN, and
+the same network \emph{trained from scratch} is better ($\Delta$ pruned $-$ scratch~=~\num{ch50-vs-half.delta},
+CI \num{ch50-vs-half.ci}): with this budget, training the small network directly is preferable to pruning the larger one.
+
+\textbf{Low-rank factorisation.} The pointwise layers are small and close to square (e.g.\ $48\to64$ channels, break-even
+rank 27.4), so a factorisation saves parameters only at low rank. At $r=50\,\%$ it removes about 10\,\% of the parameters
+(\num{dscnn_lowrank_50.nonzero} weights) without loss ($\Delta$~=~\num{dscnn_lowrank_50.delta}, CI
+\num{dscnn_lowrank_50.deltaci}) but is slightly slower on the CPU (\num{dscnn_lowrank_50.latency} vs \num{dscnn.latency}\,ms) because each layer becomes two;
+at $r=25\,\%$ it removes 43\,\% of them for $\Delta$~=~\num{dscnn_lowrank_25.delta} (CI \num{dscnn_lowrank_25.deltaci}).
+
+\textbf{Knowledge distillation.} The half-width student trained with the $2\times$ teacher reaches
+\num{dscnn_x0.5_kd.macc}, the same as without a teacher ($\Delta$~=~\num{kd-vs-half.delta}, CI \num{kd-vs-half.ci}).
+This is consistent with the saturation observed in Table~\ref{tab:main}: the teacher is not reliably better than the
+DS-CNN, so it has little additional knowledge to transfer.
+
+\textbf{Combinations and final model.} The smallest models combine a half-width network with INT8 quantisation: the
+distilled student + INT8 needs \num{dscnn_x0.5_kd_ptq_int8.weightskb}\,kB of weights, \num{dscnn_x0.5_kd_ptq_int8.actkb}\,kB of
+activations and \num{dscnn_x0.5_kd_ptq_int8.mmacs}\,M MACs, for a reliable $\Delta$~=~\num{dscnn_x0.5_kd_ptq_int8.delta}
+(CI \num{dscnn_x0.5_kd_ptq_int8.deltaci}); channel pruning + INT8 has the same cost and a lower score.
+The final model was chosen on \emph{validation} MAcc. INT8 PTQ and QAT have the same cost and the same validation score
+(\num{dscnn_ptq_int8.val} and \num{dscnn_qat_int8.val}), so we keep the simpler one, the DS-CNN with INT8 post-training
+quantisation: test MAcc \num{FINAL.macc} (CI \num{FINAL.ci}; Se \num{FINAL.se}, Sp \num{FINAL.sp}, AUC \num{FINAL.auc}),
+\num{FINAL.weightskb}\,kB of weights, \num{FINAL.actkb}\,kB of peak activations and \num{FINAL.mmacs}\,M MACs per window.
+Quantisation does not change its cross-database behaviour (LODO MAcc \num{FINAL.lodomean.macc} vs \num{dscnn.lodo}).
+
+\begin{table*}[t]
+\centering
+\caption{Compression of the DS-CNN (SH-CV protocol, five fold models, same locked test set). $\Delta$MAcc is the paired
+difference with its 95\,\% bootstrap CI; the second $\Delta$ is relative to the control fine-tuned for the same number of
+epochs without compression (techniques that were fine-tuned only). Costs are measured on the fold-0 model: non-zero
+weights, bits per weight, weight storage, MACs and peak activation memory per 3\,s window, and median single-thread CPU
+latency (desktop CPU, relative measure only).}
+\label{tab:compression}
+\scriptsize
+\input{tables/compression.tex}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/tradeoff.pdf}
+\caption{Accuracy/footprint trade-off of the compression techniques (mean $\pm$ sd of the five fold models).}
+\label{fig:tradeoff}
+\end{figure}

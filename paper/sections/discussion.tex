@@ -1,0 +1,78 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Position with respect to the state of the art.} The winning entry of the 2016 challenge scored
+MAcc~=~0.860 (Se 0.942, Sp 0.778) on the hidden test set~\cite{clifford2016,potes2016}. Our in-distribution score
+(\num{dscnn.macc}) is higher but \emph{not comparable}: it is measured on a split of the public training data in
+which databases, and probably patients, are shared between development and test. Our LODO score
+(\num{dscnn.lodo}) is much lower but also not comparable, because the hidden test set mostly contains
+recordings from databases seen during training. The two protocols bracket the true generalisation score
+from above and below; the gap between them (more than 0.4 MAcc) is the main finding of this work and is
+consistent with the $0.59\pm0.15$ reported by the organisers for leave-one-database-out validation of the
+challenge's sample algorithm~\cite{clifford2016}. Scores obtained on random splits of the public training set, including ours, should therefore not be
+read as evidence of clinical performance. What our protocol does allow is a \emph{fair comparison between
+methods}: every model of Table~\ref{tab:main} and Table~\ref{tab:compression} was evaluated on the same
+locked test recordings with the same threshold rule, and the paired bootstrap tells which differences are real.
+
+\textbf{What the models learn.} Three observations point to shortcut learning~\cite{geirhos2020}: a
+database-only rule already reaches MAcc~=~\num{data.dbonly}; the score is almost perfect on the database
+with many recordings per patient and near chance on several others; and across databases some AUCs fall
+below 0.5, i.e.\ the learned decision rule is inverted. The CNN improves over the features on databases a, b,
+e and f, so it does learn some pathology-related information, but the evaluation cannot separate it cleanly
+from site information. Per-frequency normalisation, designed to remove the stethoscope's spectral
+signature, did not help consistently: the site information is therefore not (only) a fixed spectral
+colouring, and could also lie in the noise, the population or the recording protocol of each site. Domain-invariant
+training~\cite{humayun2020} or more diverse training sites would be needed to address it.
+
+\textbf{Lightweight by design.} The depthwise-separable network matches the standard CNN with about $7\times$
+fewer parameters and $6\times$ fewer MACs, and doubling its width brings no reliable gain: the
+task does not need a large model, and starting from a small one was the most effective ``compression''.
+On the desktop CPU, however, the standard CNN runs faster (\num{cnn_standard.latency} vs \num{dscnn.latency}\,ms per window), because
+depthwise convolutions do few operations per byte of memory traffic and are poorly optimised in generic
+kernels. MACs are expected to be a better proxy for latency on a microcontroller, where arithmetic dominates,
+than on a desktop processor (an assumption we could not verify); this is why we report both and do not claim a speed-up that we did not measure on the target.
+
+\textbf{Compression.} Most of the reduction came from the design, not from compression: choosing
+depthwise-separable convolutions removed $6\times$ the MACs and $7\times$ the parameters of the standard CNN at no
+cost, and INT8 post-training quantisation then removed another $4\times$ of weight and activation memory, again at
+no measurable cost. Relative to the random forest of the baseline (about 15\,MB) the final model is about 2\,000
+times smaller and more accurate. Every step beyond this point cost accuracy: INT4 weights, 70\,\% unstructured
+sparsity, channel pruning to half width, distillation into a half-width student and low rank at 25\,\% each lose
+between 0.7 and 3 points of MAcc (not all significantly) for savings that the target does not need, since 7.5\,kB of weights is already far
+below its flash budget. Four lessons generalise beyond this dataset. (i)~Quantisation is the only technique that
+reduced storage, RAM and latency at once without retraining and without loss. (ii)~A fine-tuning control is necessary:
+without it, QAT would have been reported as a reliable improvement over the FP32 model. (iii)~Unstructured sparsity
+saves nothing on a dense microcontroller kernel, and structured pruning of a wider network was worse than training
+the narrow network directly. (iv)~Distillation helps only if the teacher knows more than the student
+can learn alone; here the task saturates at about 8\,k parameters and the teacher was not reliably better. Finally, the accuracy lost to compression
+(at most a few points) is an order of magnitude smaller than the accuracy lost when the recording site changes:
+for this application the binding constraint is generalisation, not size.
+
+\textbf{Embedded feasibility (estimate, not a measurement).} The brief targets a device with tens of
+kilobytes to a few megabytes of RAM and hundreds of kilobytes of flash. The final model needs
+\num{FINAL.weightskb}\,kB of weights and a peak activation buffer of about \num{FINAL.actkb}\,kB
+(the largest input plus output of one layer, in INT8, for layer-by-layer execution), for \num{FINAL.mmacs}\,M MACs per 3\,s window. For
+comparison, Zhang et al.\ define their ``small'' keyword-spotting class for Cortex-M microcontrollers as
+at most 80\,kB of memory and 6\,M operations per inference~\cite{zhang2017hello}; counting one MAC as two
+operations, our final model needs about 3.8\,M operations per window and about 75\,kB of weights plus activations. The
+front end (band-pass filter, decimation and a 128-point FFT every 20\,ms) is small next to the network.
+A peak activation buffer of tens of kilobytes rules out the smallest microcontrollers but fits
+common Cortex-M4/M7 parts with 128--512\,kB of SRAM; it could be reduced by processing shorter windows or
+by computing the first layers in tiles. The model was not deployed: the actual latency, RAM use and energy on a
+Cortex-M device (e.g.\ with TensorFlow Lite for Microcontrollers~\cite{david2021tflm} or CMSIS-NN~\cite{lai2018cmsis}) remain to be
+measured, and the PyTorch \texttt{qnnpack} INT8 model would have to be converted to that runtime.
+
+\textbf{Why no Mixture-of-Experts.} MoE saves computation by activating only some experts per input, which pays
+off when a model has millions of parameters and is limited by compute. Our model has fewer than $10^4$ parameters
+and needs a few million MACs; a router and several experts would \emph{add} memory (all experts must be stored in
+flash), make INT8 deployment harder, and split an already small training set between experts. We therefore
+judged it not worth implementing.
+
+\textbf{Limitations.} (i)~The dataset has no patient identifiers, so patient leakage in SH-CV cannot be
+excluded; LODO avoids it but also changes the recording conditions. (ii)~A single locked test split is used;
+the bootstrap captures the uncertainty of the test sample, the five folds that of training, but not the choice of
+the split. (iii)~Databases c and d have very few test recordings. (iv)~The hidden challenge test set is not
+available, so we cannot report the official score. (v)~Costs other than MACs, parameters and memory were measured
+on a desktop CPU; no energy measurement was possible. (vi)~Hyperparameters (window length, spectrogram, learning
+rate) were set from the exploratory analysis and common practice, not tuned extensively, so other settings may
+perform differently.
