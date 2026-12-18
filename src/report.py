@@ -213,6 +213,7 @@ def per_database_results(metadata: pd.DataFrame) -> pd.DataFrame:
         t = evaluate_test_by_group(load_predictions(experiment, CV), metadata, "database")
         tables[experiment] = t.groupby("group")[["n_recordings", "n_abnormal", "macc", "roc_auc"]].mean()
     out = pd.concat(tables, axis=1)
+    out = out.loc[[g for g in out.index if g != "all"] + ["all"]]  # databases first, pooled row last
     quality = evaluate_test_by_group(load_predictions("dscnn", CV), metadata, "is_good_quality")
     return out, quality.groupby("group")[["n_recordings", "macc", "sensitivity", "specificity", "roc_auc"]].mean()
 
