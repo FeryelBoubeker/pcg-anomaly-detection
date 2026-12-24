@@ -9,7 +9,7 @@ multiply-accumulates per window, reaches a modified accuracy (MAcc) of \num{dscn
 reliably above a 15\,MB random forest on hand-crafted features (\num{baseline_rf.macc}) and equal to the same network with
 standard convolutions, which needs $7\times$ more parameters. INT8 post-training quantisation then reduces weights to
 \num{FINAL.weightskb}\,kB and peak activations to \num{FINAL.actkb}\,kB with no measurable loss (paired
-$\Delta$MAcc~=~\num{final-vs-dscnn.delta}, CI \num{final-vs-dscnn.ci}); every further compression step costs accuracy, and
+$\Delta$MAcc~=~\num{final-vs-dscnn.delta}, CI \num{final-vs-dscnn.ci}); beyond this point the stronger compression steps cost accuracy, and
 the apparent gain of quantisation-aware training disappears against the fine-tuning control. However, the in-distribution
 score is inflated by site and patient information: a rule that only uses the source database reaches MAcc
 \num{data.dbonly}, and when a whole database is held out all models, including ours, fall to chance level (mean MAcc

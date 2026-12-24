@@ -264,6 +264,12 @@ def fold_predictions(
     return pd.concat(tables, ignore_index=True)
 
 
+def build_model(config: TrainConfig) -> nn.Module:
+    """A new model whose initial weights depend only on ``config`` (seeded *before* construction)."""
+    torch.manual_seed(config.seed)
+    return make_model(config.model, **config.model_overrides)
+
+
 def train_fold(experiment: str, fold: Fold, config: TrainConfig, teacher_experiment: str | None = None) -> pd.DataFrame:
     """Train one fold, save checkpoint and history, return the fold's predictions."""
     torch.set_num_threads(config.num_threads)
@@ -275,7 +281,7 @@ def train_fold(experiment: str, fold: Fold, config: TrainConfig, teacher_experim
     if teacher_experiment is not None:
         teacher = load_checkpoint(teacher_experiment, fold.protocol, fold.name)
     window = WindowConfig(normalization=config.normalization)
-    model = make_model(config.model, **config.model_overrides)
+    model = build_model(config)
     model, history = fit(model, train, val, config, teacher=teacher, window=window)
 
     path = checkpoint_path(experiment, fold.protocol, fold.name)

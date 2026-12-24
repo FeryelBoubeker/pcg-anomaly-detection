@@ -23,7 +23,7 @@ Main findings:
 * **Lightweight by design works**: the depthwise-separable CNN beats the hand-crafted baseline
   (paired ΔMAcc +0.032 [+0.012, +0.053]) and equals the standard CNN with 7× fewer parameters.
 * **INT8 post-training quantisation is free** (paired ΔMAcc 0.000 [−0.005, +0.005]): 4× less weight and activation
-  memory. Every further compression step (INT4, pruning, distillation, low rank) costs accuracy, and the apparent
+  memory. Stronger compression (INT4, 70 % pruning, half width, low rank at 25 %) costs accuracy, and the apparent
   gain of quantisation-aware training disappears against a fine-tuning-only control.
 * **The in-distribution score is inflated by site and patient information**: a rule using only the source
   database reaches MAcc 0.712, and on an unseen database every model falls to chance level. Generalisation to new
@@ -98,7 +98,14 @@ python -m src.demo              # classify locked-test recordings with the final
 pytest                          # unit tests
 ```
 
-Each training run takes a few minutes on an Apple M2 Pro GPU. The paper is compiled with any LaTeX
+Each training run takes a few minutes on an Apple M2 Pro GPU; on a laptop CPU (Intel i7-1255U) five folds
+take well over half an hour.
+
+The reported numbers were produced on Apple silicon, before the fold seed also controlled the initial weights,
+so a rerun gives slightly different values. INT8 uses the `qnnpack` engine where PyTorch ships it and falls
+back to an x86 engine otherwise.
+
+ The paper is compiled with any LaTeX
 distribution (`cd paper && tectonic main.tex`, or upload the `paper/` folder to Overleaf).
 
 ## Methodological choices

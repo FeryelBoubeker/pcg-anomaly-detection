@@ -14,7 +14,7 @@ Implemented variants:
                             in float32 arithmetic;
 * ``fake_quantize_weights`` weight-only symmetric per-output-channel INT-b
                             quantisation (simulates INT4 / INT8 storage);
-* ``post_training_quantize`` real INT8 PyTorch model (``qnnpack`` engine):
+* ``post_training_quantize`` real INT8 PyTorch model (``QUANTIZED_ENGINE``):
                             Conv-BN-ReLU fusion, observers calibrated on
                             *training* windows, per-channel weights, per-tensor
                             activations;
@@ -33,7 +33,12 @@ from torch.ao import quantization as tq
 
 from src.models import PCGNet
 
-QUANTIZED_ENGINE = "qnnpack"  # the engine available on ARM CPUs (Apple silicon, Raspberry Pi)
+# "qnnpack" is the ARM engine (Apple silicon, Raspberry Pi) used for the paper. x86 builds of
+# PyTorch do not all ship it, so fall back to one of their engines.
+QUANTIZED_ENGINE = next(
+    (e for e in ("qnnpack", "x86", "fbgemm", "onednn") if e in torch.backends.quantized.supported_engines),
+    "qnnpack",
+)
 
 
 def _int8_qconfig() -> tq.QConfig:
