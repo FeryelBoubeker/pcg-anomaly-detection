@@ -8,7 +8,7 @@ from torch.nn import functional as F
 
 from src.preprocessing import WindowConfig
 from src.compression.distillation import distillation_loss
-from src.train import RecordingSet, recording_scores
+from src.train import RecordingSet, TrainConfig, build_model, recording_scores
 
 
 def test_recording_scores_average_window_probabilities():
@@ -40,3 +40,12 @@ def test_recording_set_crops_and_windows():
         assert crop[-1] < len(signals[["r1", "r2"][i]])
     windows, owner = recordings.all_windows(WindowConfig())
     assert owner.tolist() == [0, 0, 1, 1, 1]  # (5000-3000)//1500+1 = 2 and (7000-3000)//1500+1 = 3
+
+
+def test_initial_weights_depend_only_on_the_seed():
+    def weights(previous_seed):
+        torch.manual_seed(previous_seed)  # whatever ran earlier in the same process
+        return build_model(TrainConfig(seed=3)).state_dict()
+
+    first, second = weights(1), weights(2)
+    assert all(torch.equal(first[name], second[name]) for name in first)
