@@ -73,8 +73,9 @@ chance means that the decision rule learned on the other databases is \emph{inve
 features that separate normal from abnormal recordings in databases a--d and f point the other way in e. This
 is the signature of a \emph{shortcut}: in the training databases, ``abnormal'' is confounded with recording
 conditions (database a is 71\,\% abnormal), and the models partly learn the recording conditions. Held-out
-database a is the only one where the learned features transfer partially (DS-CNN MAcc \num{dscnn.lodoa.macc},
-AUC \num{dscnn.lodoa.auc}); with a single dataset we cannot tell which of its properties explains this.
+database a is the only one where the decision transfers partially (DS-CNN MAcc \num{dscnn.lodoa.macc},
+AUC \num{dscnn.lodoa.auc}); on b and c the ranking stays above chance (AUC \num{dscnn.lodob.auc} and
+\num{dscnn.lodoc.auc}) but the transferred threshold gives a MAcc close to 0.5.
 Per-frequency normalisation of the spectrogram, which removes any constant spectral colouring such as a
 stethoscope's frequency response, does not fix the problem: the mean LODO MAcc moves from \num{dscnn.lodo} to
 \num{dscnn_freqnorm.lodo}, but it improves on c, d and f and degrades on a, b and e, where the AUC falls to
@@ -149,7 +150,8 @@ activations and \num{dscnn_x0.5_kd_ptq_int8.mmacs}\,M MACs, for a reliable $\Del
 The final model was chosen on \emph{validation} MAcc. INT8 PTQ and QAT have the same cost and the same validation score
 (\num{dscnn_ptq_int8.val} and \num{dscnn_qat_int8.val}), so we keep the simpler one, the DS-CNN with INT8 post-training
 quantisation: test MAcc \num{FINAL.macc} (CI \num{FINAL.ci}; Se \num{FINAL.se}, Sp \num{FINAL.sp}, AUC \num{FINAL.auc}),
-\num{FINAL.weightskb}\,kB of weights, \num{FINAL.actkb}\,kB of peak activations and \num{FINAL.mmacs}\,M MACs per window.
+\num{FINAL.weightskb}\,kB of weights (\num{FINAL.payloadkb}\,kB of tensors once biases and
+quantisation parameters are stored), \num{FINAL.actkb}\,kB of peak activations and \num{FINAL.mmacs}\,M MACs per window.
 Quantisation does not change its cross-database behaviour (LODO MAcc \num{FINAL.lodomean.macc} vs \num{dscnn.lodo}).
 
 \begin{table*}[t]

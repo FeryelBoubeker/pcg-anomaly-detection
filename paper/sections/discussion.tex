@@ -36,7 +36,7 @@ than on a desktop processor (an assumption we could not verify); this is why we 
 depthwise-separable convolutions removed $6\times$ the MACs and $7\times$ the parameters of the standard CNN at no
 cost, and INT8 post-training quantisation then removed another $4\times$ of weight and activation memory, again at
 no measurable cost. Relative to the random forest of the baseline (about 15\,MB) the final model is about 2\,000
-times smaller and more accurate. Every step beyond this point cost accuracy: INT4 weights, 70\,\% unstructured
+times smaller and more accurate. The stronger steps beyond this point cost accuracy: INT4 weights, 70\,\% unstructured
 sparsity, channel pruning to half width, distillation into a half-width student and low rank at 25\,\% each lose
 between 0.7 and 3 points of MAcc (not all significantly) for savings that the target does not need, since 7.5\,kB of weights is already far
 below its flash budget. Four lessons generalise beyond this dataset. (i)~Quantisation is the only technique that
@@ -83,3 +83,4 @@ masking~\cite{park2019} of one band (up to 8 of 48 bins) and one time span (up t
 validation MAcc to 0.902. Training for up to 120 instead of 60 epochs raised validation MAcc to 0.916 but
 lowered test MAcc to 0.913 (paired $\Delta$~=~$-$0.013, 95\,\% CI [$-$0.023, $-$0.003]), a sign that choosing
 the best epoch among more checkpoints makes the validation score optimistic. Neither change was adopted.
+(vii)~The confidence intervals are not corrected for the number of comparisons made.

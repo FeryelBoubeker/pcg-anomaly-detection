@@ -4,7 +4,7 @@ We built a heart-sound classifier that is lightweight by design and then measure
 depthwise-separable CNN of \num{dscnn.params} parameters on log-spectrograms of 3\,s windows outperforms hand-crafted
 feature baselines and matches a $7\times$ larger standard CNN; INT8 post-training quantisation brings it to
 \num{FINAL.weightskb}\,kB of weights and \num{FINAL.actkb}\,kB of activations without measurable loss, which is within the
-memory budget of common microcontrollers. Further compression (INT4, pruning, distillation, low rank) only trades
+memory budget of common microcontrollers. Stronger compression (INT4, heavy pruning, half-width distillation, low rank at 25\,\%) only trades
 accuracy for savings the target does not need, and a fine-tuning control was essential to interpret the results.
 
 The more important result concerns evaluation. On a random split of the public data the model reaches MAcc
