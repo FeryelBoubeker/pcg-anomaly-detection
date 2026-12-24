@@ -76,3 +76,10 @@ available, so we cannot report the official score. (v)~Costs other than MACs, pa
 on a desktop CPU; no energy measurement was possible. (vi)~Hyperparameters (window length, spectrogram, learning
 rate) were set from the exploratory analysis and common practice, not tuned extensively, so other settings may
 perform differently.
+Two changes to the DS-CNN training were tried afterwards, on an x86 CPU with the same splits and fold seeds and
+with the initial weights now set by those seeds; the baseline rerun under these conditions had validation
+MAcc~0.908 and test MAcc~0.926, so these values are only comparable with each other. SpecAugment-style
+masking~\cite{park2019} of one band (up to 8 of 48 bins) and one time span (up to 24 of 144 frames) lowered
+validation MAcc to 0.902. Training for up to 120 instead of 60 epochs raised validation MAcc to 0.916 but
+lowered test MAcc to 0.913 (paired $\Delta$~=~$-$0.013, 95\,\% CI [$-$0.023, $-$0.003]), a sign that choosing
+the best epoch among more checkpoints makes the validation score optimistic. Neither change was adopted.
