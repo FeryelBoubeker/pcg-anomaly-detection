@@ -53,6 +53,7 @@ src/
   benchmark.py        one evaluation procedure for every experiment (paired bootstrap comparisons)
   report.py           builds every table / figure / number of the paper
   demo.py             end-to-end inference demo (raw WAV -> decision) with the final model
+  predict.py          classifies any mono 2 kHz WAV file with the final model
 notebooks/
   01_data_exploration.ipynb   dataset, spectra, confounders, split checks
   02_preprocessing.ipynb      filter, resampling and windowing decisions
@@ -107,6 +108,14 @@ back to an x86 engine otherwise.
 
  The paper is compiled with any LaTeX
 distribution (`cd paper && tectonic main.tex`, or upload the `paper/` folder to Overleaf).
+
+## Classify your own recording
+
+```bash
+python -m src.predict path/to/recording.wav
+```
+
+The file must be mono, sampled at 2 kHz and at least 3 s long. The trained model and its validation predictions are required. This is a student project, not a medical diagnosis.
 
 ## Methodological choices
 
